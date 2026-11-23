@@ -21,7 +21,7 @@ export const setRemoveFile = (func: (filePath: string) => Promise<void>) => {
 
 export const checkDownloadFileAvailable = async (musicInfo: AnyListen.Download.ListItem, savePath: string): Promise<boolean> => {
   return (
-    musicInfo.isComplate &&
+    musicInfo.isCompleted &&
     !musicInfo.metadata.fileName.endsWith('.ape') &&
     ((await checkFile(musicInfo.metadata.filePath)) || (await checkFile(joinPath(savePath, musicInfo.metadata.fileName))))
   )
@@ -47,7 +47,7 @@ export const checkMusicFileAvailable = async (musicInfo: AnyListen.Music.MusicIn
 }
 
 export const getDownloadFilePath = async (musicInfo: AnyListen.Download.ListItem, savePath: string): Promise<string> => {
-  if (musicInfo.isComplate && !musicInfo.metadata.fileName.endsWith('.ape')) {
+  if (musicInfo.isCompleted && !musicInfo.metadata.fileName.endsWith('.ape')) {
     if (await checkFile(musicInfo.metadata.filePath)) return musicInfo.metadata.filePath
     const path = joinPath(savePath, musicInfo.metadata.fileName)
     if (await checkFile(path)) return path

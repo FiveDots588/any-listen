@@ -16,6 +16,9 @@
   import ListSortModal from './components/ListSortModal.svelte'
   import { appEvent } from '@/modules/app/store/event'
   import { getListMetaInfo } from '../shared'
+  import { downloadMusic } from '@/modules/download/store/actions'
+  import { showNotify } from '@/components/apis/notify'
+  import { t } from '@/plugins/i18n'
 
   let {
     source,
@@ -47,6 +50,7 @@
   let listItemHeight = useListItemHeight(3.2)
   let picwidth = $derived(listItemHeight.val * 0.8)
   let picStyle = $derived(`height:${picwidth}px; width:${picwidth}px;`)
+  let downloadable = $derived(list.some((musicInfo) => !musicInfo.isLocal))
   let activeIndex = $state(-1)
   let itv: number | null = null
   let unmounted = false
@@ -135,6 +139,19 @@
   {picwidth}
   selectall={list.length > 0 && select.list.length == list.length}
   disabledselect={!list.length}
+  {downloadable}
+  selectedcount={select.list.length}
+  ondownload={() => {
+    const musics = select.list.filter((musicInfo): musicInfo is AnyListen.Music.MusicInfoOnline => !musicInfo.isLocal)
+    if (!musics.length) return
+    void downloadMusic(musics)
+      .then(() => {
+        showNotify($t('download_added'))
+      })
+      .catch((err: Error) => {
+        showNotify(err.message)
+      })
+  }}
   onselectall={(all) => {
     select.override(all ? [...list] : [])
   }}

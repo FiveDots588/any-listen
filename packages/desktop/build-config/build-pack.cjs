@@ -13,6 +13,7 @@ const rootPath = path.join(__dirname, '../../..')
 const options = {
   appId: 'cn.toside.anylisten.desktop',
   productName: 'any-listen',
+  npmRebuild: false,
   extraMetadata: {
     name: 'any-listen',
     main: 'dist/electron/main.js',

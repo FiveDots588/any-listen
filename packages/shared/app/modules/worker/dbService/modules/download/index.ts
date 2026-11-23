@@ -1,4 +1,4 @@
-import { arrPush, arrUnshift } from '@any-listen/common/utils'
+import { arrPush } from '@any-listen/common/utils'
 
 import { clearDownloadList, deleteDownloadList, inertDownloadList, queryDownloadList, updateDownloadList } from './dbHelper'
 
@@ -8,7 +8,7 @@ const toDBDownloadInfo = (musicInfos: AnyListen.Download.ListItem[], offset = 0)
   return musicInfos.map((info, index) => {
     return {
       id: info.id,
-      isComplate: info.isComplate ? 1 : 0,
+      isCompleted: info.isCompleted ? 1 : 0,
       status: info.status,
       statusText: info.statusText,
       progress_downloaded: info.downloaded,
@@ -29,12 +29,12 @@ const initDownloadList = () => {
     const musicInfo = JSON.parse(item.musicInfo) as AnyListen.Music.MusicInfoOnline
     return {
       id: item.id,
-      isComplate: item.isComplate == 1,
+      isCompleted: item.isCompleted == 1,
       status: item.status,
       statusText: item.statusText,
       downloaded: item.progress_downloaded,
       total: item.progress_total,
-      progress: item.progress_total ? parseInt((item.progress_downloaded / item.progress_total).toFixed(2)) * 100 : 0,
+      progress: item.progress_total ? Math.round((item.progress_downloaded / item.progress_total) * 100) : 0,
       speed: '',
       writeQueue: 0,
       metadata: {
@@ -70,15 +70,13 @@ export const downloadInfoSave = (
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
   if (!list) initDownloadList()
   if (addMusicLocationType == 'top') {
-    let newList = [...list]
-    arrUnshift(newList, downloadInfos)
     inertDownloadList(
       toDBDownloadInfo(downloadInfos),
-      newList.slice(downloadInfos.length - 1).map((info, index) => {
-        return { id: info.id, position: index }
+      list.map((info, index) => {
+        return { id: info.id, position: index + downloadInfos.length }
       })
     )
-    list = newList
+    list = [...downloadInfos, ...list]
   } else {
     inertDownloadList(toDBDownloadInfo(downloadInfos, list.length), [])
     arrPush(list, downloadInfos)
@@ -119,4 +117,5 @@ export const downloadInfoRemove = (ids: string[]) => {
  */
 export const downloadInfoClear = () => {
   clearDownloadList()
+  list = []
 }

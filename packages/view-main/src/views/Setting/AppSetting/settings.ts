@@ -41,6 +41,9 @@ interface SettingInput extends SettingBase<string> {
   type: 'input'
   textarea?: boolean
 }
+interface SettingFolder extends SettingBase<string> {
+  type: 'folder'
+}
 interface SettingBoolean extends SettingBase<boolean> {
   type: 'boolean'
 }
@@ -54,7 +57,7 @@ interface SettingSelection extends SettingBase<EnumItem['value']> {
   type: 'selection'
   enum: EnumItem[]
 }
-export type SettingListCommonItem = SettingInput | SettingBoolean | SettingSelection | SettingRadio
+export type SettingListCommonItem = SettingInput | SettingFolder | SettingBoolean | SettingSelection | SettingRadio
 export type SettingListItem = SettingListCommonItem | SettingListComponentItem | SettingHr
 
 export interface SettingListSection {
@@ -324,6 +327,37 @@ export const settings: SettingListSection[] = [
           { value: 'top', name: 'settings.list.add_music_location_type_top' },
           { value: 'bottom', name: 'settings.list.add_music_location_type_bottom' },
         ] satisfies Array<{ value: AnyListen.AppSetting['list.addMusicLocationType']; name: keyof Message }>,
+      },
+    ],
+  },
+  {
+    id: 'download',
+    name: 'settings__download',
+    list: [
+      {
+        field: 'download.savePath',
+        name: 'settings.download.save_path',
+        description: 'settings.download.save_path_desc',
+        type: 'folder',
+      },
+      {
+        field: 'download.fileName',
+        name: 'settings.download.file_name',
+        type: 'radio',
+        enum: [
+          { value: '%name% - %singer%', name: 'settings.download.file_name_name_singer' },
+          { value: '%singer% - %name%', name: 'settings.download.file_name_singer_name' },
+          { value: '%name%', name: 'settings.download.file_name_name' },
+        ] satisfies Array<{ value: AnyListen.AppSetting['download.fileName']; name: keyof Message }>,
+      },
+      {
+        field: 'download.concurrency',
+        name: 'settings.download.concurrency',
+        type: 'radio',
+        enum: [1, 2, 3, 5].map((num) => ({
+          value: num,
+          name: `settings.download.concurrency_${num}` as keyof Message,
+        })),
       },
     ],
   },

@@ -1,5 +1,6 @@
 <script lang="ts">
   import Checkbox from '@/components/base/Checkbox.svelte'
+  import Btn from '@/components/base/Btn.svelte'
   import { t } from '@/plugins/i18n'
   let {
     multimode,
@@ -7,12 +8,18 @@
     selectall,
     onselectall,
     disabledselect,
+    downloadable = false,
+    selectedcount = 0,
+    ondownload,
   }: {
     multimode: boolean
     selectall: boolean
     picwidth: number
     disabledselect?: boolean
+    downloadable?: boolean
+    selectedcount?: number
     onselectall: (all: boolean) => void
+    ondownload?: () => void
   } = $props()
   // console.log(params)
 </script>
@@ -34,6 +41,9 @@
     {/if}
   </div>
   <span style="flex: auto;">{$t('music_name')}</span>
+  {#if multimode && downloadable && selectedcount > 0 && ondownload}
+    <Btn min onclick={ondownload}>{$t('user_list_music_menu__download')}({selectedcount})</Btn>
+  {/if}
   <span style="width: 22%;">{$t('music_singer')}</span>
   <span style="width: 22%;">{$t('music_album')}</span>
   <span style="width: 9%;">{$t('music_time')}</span>
