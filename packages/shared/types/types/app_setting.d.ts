@@ -562,6 +562,11 @@ declare global {
       'download.fileName': '%name% - %singer%' | '%singer% - %name%' | '%name%'
 
       /**
+       * 同时下载任务数
+       */
+      'download.concurrency': number
+
+      /**
        * 是否启用在线资源板块
        */
       'onlineResource.enable': boolean

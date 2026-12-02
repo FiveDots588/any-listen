@@ -10,6 +10,8 @@
   import { appState } from '@/modules/app/store/state'
   import { showMusicToggleModal } from './components/MusicToggleModal'
   import { showMusicSortModal } from './components/MusicSortModal'
+  import { downloadMusic } from '@/modules/download/store/actions'
+  import { showNotify } from '@/components/apis/notify'
 
   type ListType = 'default' | AnyListen.List.UserListType
   let {
@@ -61,7 +63,7 @@
       { action: 'play', label: $t('user_list_music_menu__play') },
       { action: 'playLater', label: $t('user_list_music_menu__play_later') },
       null,
-      // { action: 'download', label: $t('user_list_music_menu__download') },
+      !selectInfo.musicInfo.isLocal && { action: 'download', label: $t('user_list_music_menu__download') },
       { action: 'addTo', label: $t('user_list_music_menu__add_to') },
       local && !localList && { action: 'moveTo', label: $t('user_list_music_menu__move_to') },
       local && { action: 'sort', label: $t('user_list_music_menu__sort') },
@@ -113,6 +115,21 @@
           selectInfo.onRemoveAllSelected
         )
         break
+      case 'download': {
+        const musics = (selectInfo.selectedList.length ? selectInfo.selectedList : [selectInfo.musicInfo]).filter(
+          (musicInfo): musicInfo is AnyListen.Music.MusicInfoOnline => !musicInfo.isLocal
+        )
+        if (musics.length) {
+          void downloadMusic(musics)
+            .then(() => {
+              showNotify($t('download_added'))
+            })
+            .catch((err: Error) => {
+              showNotify(err.message)
+            })
+        }
+        break
+      }
       case 'addTo':
         void showMusicAddModal(
           false,

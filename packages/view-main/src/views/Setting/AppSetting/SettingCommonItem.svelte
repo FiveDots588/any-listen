@@ -1,5 +1,6 @@
 <script lang="ts">
   import InputItem from '../components/InputItem.svelte'
+  import FolderItem from '../components/FolderItem.svelte'
   import CheckboxItem from '../components/CheckboxItem.svelte'
   import RadioItem from '../components/RadioItem.svelte'
   import SelectionItem from '../components/SelectionItem.svelte'
@@ -50,6 +51,21 @@
     name={$t(item.name)}
     desc={item.description && $t(item.description)}
     textarea={item.textarea}
+    value={setting.val as string}
+    onchange={(val) => {
+      if (item.onUpdate) {
+        item.onUpdate(val.trim())
+      } else {
+        void updateSetting({ [item.field]: val.trim() })
+      }
+      item.onChnaged?.(val.trim())
+    }}
+  />
+{:else if item.type === 'folder'}
+  <FolderItem
+    id={`appSetting_${item.field}_${item.type}`}
+    name={$t(item.name)}
+    desc={item.description && $t(item.description)}
     value={setting.val as string}
     onchange={(val) => {
       if (item.onUpdate) {

@@ -60,7 +60,7 @@ declare namespace AnyListen {
 
     interface DownloadMusicInfo {
       id: string
-      isComplate: 0 | 1
+      isCompleted: 0 | 1
       status: Download.DownloadTaskStatus
       statusText: string
       progress_downloaded: number

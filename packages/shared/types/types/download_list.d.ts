@@ -9,7 +9,7 @@ declare global {
     namespace Download {
       type DownloadTaskStatus = 'run' | 'waiting' | 'pause' | 'error' | 'completed'
 
-      type FileExt = 'mp3' | 'flac' | 'wav' | 'ape'
+      type FileExt = Music.FileType | 'ape'
 
       interface ProgressInfo {
         progress: number
@@ -43,7 +43,7 @@ declare global {
 
       interface ListItem {
         id: string
-        isComplate: boolean
+        isCompleted: boolean
         status: DownloadTaskStatus
         statusText: string
         downloaded: number

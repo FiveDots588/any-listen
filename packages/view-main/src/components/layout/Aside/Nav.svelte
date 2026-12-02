@@ -63,14 +63,13 @@
         iconSize: '0 0 24 24',
         enable: true,
       },
-      // {
-      //   to: '/download',
-      //   name: $t('download'),
-      //   icon: '#icon-download-2',
-      //   iconSize: '0 0 425.2 425.2',
-      //   // enable: appSetting['download.enable'],
-      //   enable: true,
-      // },
+      {
+        to: '/download',
+        name: $t('download'),
+        icon: '#icon-download-2',
+        iconSize: '0 0 425.2 425.2',
+        enable: true,
+      },
       {
         to: '/settings',
         name: $t('setting'),

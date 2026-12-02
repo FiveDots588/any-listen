@@ -7,6 +7,7 @@ import { workers } from '@/worker'
 
 import { initAppMenu } from './appMenu'
 import { initCommand } from './command'
+import { initDownload } from './download'
 import { initExtension } from './extension'
 // import { initDielikeList } from './dislikeList'
 import { initHotKey } from './hotKey'
@@ -25,6 +26,7 @@ export const initModules = async () => {
     initPlayer(),
     initTheme(),
     initDislikeList(workers.dbService),
+    initDownload(),
     initMusicList(),
     initAppMenu(),
     initTray(),
