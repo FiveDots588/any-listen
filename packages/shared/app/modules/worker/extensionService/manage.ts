@@ -14,6 +14,7 @@ import {
   buildExtensionI18nMessage,
   downloadExtension,
   getCompareVersionMessage,
+  getOfficialStatus,
   loadExtension,
   mvExtension,
   parseExtension,
@@ -22,112 +23,133 @@ import {
   saveExtensionsSetting,
   stopRunExtension,
   unpackExtension,
+  updateTrustInfo,
 } from './shared'
 import { extensionState } from './state'
 
+const findExtension = (id: string) => {
+  const extension = extensionState.extensions.find((item) => item.id === id)
+  if (!extension) throw new Error(`extension not found: ${id}`)
+  return extension
+}
 /**
  * 加载已安装扩展
  */
 export const loadLocalExtensions = async () => {
   extensionEvent.loadListStart()
-  await checkAndCreateDir(extensionState.extensionDir)
-  const [settings, extensions] = await Promise.all([
-    fs.promises
-      .readFile(extensionState.configFilePath)
-      .then((str) => JSON.parse(str.toString('utf-8')) as AnyListen.Extension.Setting[])
-      .catch((e: NodeJS.ErrnoException) => {
-        if (e.code != 'ENOENT') console.warn('load extension setting failed: ', e)
-        return []
-      }),
-    fs.promises.readdir(extensionState.extensionDir).then(async (fileNames) => {
-      const tasks: Array<Promise<AnyListen.Extension.Extension | null>> = []
-      for (const name of fileNames) {
-        if (name.startsWith('.')) continue
-        tasks.push(parseExtension(path.join(extensionState.extensionDir, name)))
-      }
-      return Promise.all(tasks).then((exts) => exts.filter(Boolean) as AnyListen.Extension.Extension[])
-    }),
-  ])
-  const settingMap = new Map(settings.map((ext) => [ext.id, ext]))
-  extensionState.extensions = [...(await getExtensionListByInternal())]
-  const tempList: AnyListen.Extension.Extension[] = []
-  const removedExtension: AnyListen.Extension.Extension[] = []
-  for (const ext of extensions) {
-    const setting = settingMap.get(ext.id)
-    const extension = setting
-      ? {
-          ...ext,
-          enabled: setting.enabled,
-          installedTimestamp: setting.installedTimestamp,
-          updatedTimestamp: setting.updatedTimestamp,
-          removed: setting.removed,
+  try {
+    await checkAndCreateDir(extensionState.extensionDir)
+    const [settings, extensions] = await Promise.all([
+      fs.promises
+        .readFile(extensionState.configFilePath)
+        .then((str) => JSON.parse(str.toString('utf-8')) as AnyListen.Extension.Setting[])
+        .catch((e: NodeJS.ErrnoException) => {
+          if (e.code != 'ENOENT') console.warn('load extension setting failed: ', e)
+          return []
+        }),
+      fs.promises.readdir(extensionState.extensionDir).then(async (fileNames) => {
+        const tasks: Array<Promise<AnyListen.Extension.Extension | null>> = []
+        for (const name of fileNames) {
+          if (name.startsWith('.')) continue
+          tasks.push(parseExtension(path.join(extensionState.extensionDir, name)))
         }
-      : ext
+        return Promise.all(tasks).then((exts) => exts.filter(Boolean) as AnyListen.Extension.Extension[])
+      }),
+    ])
+    const settingMap = new Map(settings.map((ext) => [ext.id, ext]))
+    extensionState.extensions = [...(await getExtensionListByInternal())]
+    const tempList: AnyListen.Extension.Extension[] = []
+    const removedExtension: AnyListen.Extension.Extension[] = []
+    for (const ext of extensions) {
+      const setting = settingMap.get(ext.id)
+      const extension = setting
+        ? ({
+            ...ext,
+            enabled: setting.enabled,
+            installedTimestamp: setting.installedTimestamp,
+            updatedTimestamp: setting.updatedTimestamp,
+            removed: setting.removed,
+            official: setting.official,
+          } satisfies AnyListen.Extension.Extension)
+        : ext
 
-    if (extension.removed) removedExtension.push(extension)
-    else tempList.push(extension)
-  }
-  for (const s of settings) {
-    const idx = tempList.findIndex((ext) => ext.id == s.id)
-    if (idx < 0) continue
-    extensionState.extensions.push(tempList[idx])
-    tempList.splice(idx, 1)
-  }
-  if (tempList.length) arrUnshift(extensionState.extensions, tempList)
-  extensionEvent.listSet(extensionState.extensions)
+      if (extension.removed) removedExtension.push(extension)
+      else tempList.push(extension)
+    }
+    for (const s of settings) {
+      const idx = tempList.findIndex((ext) => ext.id == s.id)
+      if (idx < 0) continue
+      extensionState.extensions.push(tempList[idx])
+      tempList.splice(idx, 1)
+    }
+    if (tempList.length) arrUnshift(extensionState.extensions, tempList)
+    updateTrustInfo()
+    extensionEvent.listSet(extensionState.extensions)
 
-  void saveExtensionsSetting(extensionState.extensions)
-  void removeExtensions(removedExtension)
-  extensionEvent.loadListEnd()
+    void saveExtensionsSetting(extensionState.extensions)
+    void removeExtensions(removedExtension)
+  } finally {
+    extensionEvent.loadListEnd()
+  }
 }
 
 export const startExtensions = async () => {
   extensionEvent.starting()
   for (const ext of extensionState.extensions) {
-    if (ext.enabled) await loadExtension(ext)
+    try {
+      if (ext.enabled) await loadExtension(ext)
+    } catch (error) {
+      console.error('Extension startup failed:', ext.id, error)
+    }
   }
   extensionEvent.started()
 }
 
 export const startExtension = async (id: string) => {
-  const targetExtension = extensionState.extensions.find((ext) => ext.id == id)
-  if (!targetExtension) throw new Error(`extension not found: ${id}`)
+  const targetExtension = findExtension(id)
   if (targetExtension.loaded) throw new Error(`extension is running: ${id}`)
   await loadExtension(targetExtension)
 }
 
 export const enableExtension = async (id: string) => {
-  const targetExtension = extensionState.extensions.find((ext) => ext.id == id)
-  if (!targetExtension) throw new Error(`extension not found: ${id}`)
+  const targetExtension = findExtension(id)
+  const previous = targetExtension.enabled
   targetExtension.enabled = true
-  void saveExtensionsSetting(extensionState.extensions)
+  try {
+    await saveExtensionsSetting(extensionState.extensions)
+  } catch (error) {
+    targetExtension.enabled = previous
+    throw error
+  }
   extensionEvent.enabled(id, true)
   if (targetExtension.loaded) return
   await startExtension(targetExtension.id)
 }
 
 export const disableExtension = async (id: string) => {
-  const targetExtension = extensionState.extensions.find((ext) => ext.id == id)
-  if (!targetExtension) throw new Error(`extension not found: ${id}`)
+  const targetExtension = findExtension(id)
   if (targetExtension.internal) throw new Error(`Internal extensions cannot be disabled: ${id}`)
+  const previous = [targetExtension.enabled, targetExtension.loadTimestamp] as const
   targetExtension.enabled = false
   targetExtension.loadTimestamp = 0
   if (targetExtension.errorMessage) delete targetExtension.errorMessage
-  void saveExtensionsSetting(extensionState.extensions)
+  try {
+    await saveExtensionsSetting(extensionState.extensions)
+  } catch (error) {
+    targetExtension.enabled = previous[0]
+    targetExtension.loadTimestamp = previous[1]
+    throw error
+  }
   extensionEvent.enabled(id, false)
   if (!targetExtension.loaded) return
+  delete targetExtension.errorMessage
   await stopRunExtension(targetExtension)
 }
 
 export const restartExtension = async (id: string) => {
-  const targetExtension = extensionState.extensions.find((ext) => ext.id == id)
-  if (!targetExtension) throw new Error(`extension not found: ${id}`)
+  const targetExtension = findExtension(id)
   if (targetExtension.internal) throw new Error(`Internal extensions cannot be restarted: ${id}`)
-  if (targetExtension.loaded) {
-    extensionEvent.stoping(id)
-    await stopRunExtension(targetExtension)
-    extensionEvent.stopped(id)
-  }
+  await stopRunExtension(targetExtension)
   await startExtension(id)
 }
 
@@ -187,6 +209,7 @@ export const updateExtension = async (tempExtension: AnyListen.Extension.Extensi
     extension.enabled = targetExtension.enabled
     extension.installedTimestamp = targetExtension.installedTimestamp
     extension.updatedTimestamp = Date.now()
+    extension.official = getOfficialStatus(extension)
     extensionState.extensions.splice(targetExtensionIndex, 1, extension)
     extensionEvent.listUpdate(extension)
     await saveExtensionsSetting(extensionState.extensions)
@@ -222,6 +245,7 @@ export const installExtension = async (tempExtension: AnyListen.Extension.Extens
 
   extension.installedTimestamp = Date.now()
   extension.updatedTimestamp = extension.installedTimestamp
+  extension.official = getOfficialStatus(extension)
   extensionState.extensions.unshift(extension)
   extensionEvent.listAdd(extension)
 
@@ -251,5 +275,11 @@ export const updateExtensionI18nMessages = async () => {
     if (ext.internal) ext.i18nMessages = buildExtensionI18nMessageByInternal(ext.id)
     else ext.i18nMessages = await buildExtensionI18nMessage(ext.directory)
   }
+  extensionEvent.listSet(extensionState.extensions)
+}
+
+export const updateExtensionList = async () => {
+  if (!updateTrustInfo()) return
+  void saveExtensionsSetting(extensionState.extensions)
   extensionEvent.listSet(extensionState.extensions)
 }
